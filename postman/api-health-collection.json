@@ -1,0 +1,193 @@
+{
+  "info": {
+    "name": "API Health Monitor",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "PokeAPI | Get Pikachu",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://pokeapi.co/api/v2/pokemon/pikachu"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Name is pikachu\", function () { const d = pm.response.json(); pm.expect(d.name).to.eql('pikachu'); });",
+              "pm.test(\"Has abilities\", function () { const d = pm.response.json(); pm.expect(d.abilities).to.be.an('array').that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PokeAPI | Invalid name returns 404",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://pokeapi.co/api/v2/pokemon/notapokemon"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Error says Not Found\", function () { const d = pm.response.json(); pm.expect(d.message).to.eql('Not Found'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ISS Location API | Current position",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://api.wheretheiss.at/v1/satellites/25544"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 8000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(8000); });",
+              "pm.test(\"Valid latitude\", function () { const d = pm.response.json(); pm.expect(d.latitude).to.be.within(-90, 90); });",
+              "pm.test(\"Valid longitude\", function () { const d = pm.response.json(); pm.expect(d.longitude).to.be.within(-180, 180); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open-Meteo | Current weather",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=12.97&longitude=77.59&current=temperature_2m"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Has current temperature\", function () { const d = pm.response.json(); pm.expect(d.current.temperature_2m).to.be.a('number'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dog CEO | Random dog image",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://dog.ceo/api/breeds/image/random"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Status field is success\", function () { const d = pm.response.json(); pm.expect(d.status).to.eql('success'); });",
+              "pm.test(\"Image URL returned\", function () { const d = pm.response.json(); pm.expect(d.message).to.include('http'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "JSONPlaceholder | Get post 1",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://jsonplaceholder.typicode.com/posts/1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Post id is 1\", function () { const d = pm.response.json(); pm.expect(d.id).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cat Fact | Random fact",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "User-Agent",
+            "value": "API-Health-Monitor/1.0"
+          }
+        ],
+        "url": "https://catfact.ninja/fact"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Responds in under 3000 ms\", function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
+              "pm.test(\"Fact is a non-empty string\", function () { const d = pm.response.json(); pm.expect(d.fact).to.be.a('string').that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
