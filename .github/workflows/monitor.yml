@@ -1,0 +1,36 @@
+name: API Health Monitor
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # every 6 hours
+  push:
+    branches: [main]
+    paths: ["postman/**", "scripts/**", ".github/workflows/**"]
+  workflow_dispatch:         # lets you run it by hand
+
+permissions:
+  contents: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Newman
+        run: npm install -g newman
+      - name: Run API tests
+        run: |
+          mkdir -p results
+          newman run postman/api-health-collection.json -r cli,json --reporter-json-export results/newman.json --delay-request 300 || true
+      - name: Build report
+        run: node scripts/build-report.js
+      - name: Save results
+        run: |
+          git config user.name "api-health-bot"
+          git config user.email "api-health-bot@users.noreply.github.com"
+          git add data/history.json
+          git commit -m "Update health data [skip ci]" || echo "No changes"
+          git push
