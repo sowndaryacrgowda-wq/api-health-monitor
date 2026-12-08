@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Health Monitor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+  :root { --bg:#eef2f4; --ink:#16202a; --panel:#fff; --muted:#5b6977; --line:#d3dce2; --up:#1b8a5a; --down:#c8372d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#10181f; --ink:#e8eef2; --panel:#18232c; --muted:#93a2af; --line:#2a3945; --up:#3ecf8e; --down:#ff6b5e; }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:"Schibsted Grotesk",system-ui,sans-serif; background:var(--bg); color:var(--ink); padding:28px 16px 56px; font-variant-numeric:tabular-nums; }
+  main { max-width:860px; margin:0 auto; }
+  h1 { font-size:clamp(1.9rem,6vw,3rem); font-weight:800; line-height:1.1; letter-spacing:-.02em; }
+  h1.bad { color:var(--down); }
+  .sub { color:var(--muted); margin:10px 0 22px; max-width:60ch; }
+  .strip { display:flex; gap:3px; }
+  .strip i { flex:1; height:18px; border-radius:3px; background:var(--up); min-width:3px; }
+  .strip i.x { background:var(--down); }
+  .strip i.none { background:var(--line); }
+  .hero .strip i { height:30px; }
+  .rows { margin-top:34px; background:var(--panel); border-radius:14px; border:1px solid var(--line); }
+  .row { display:grid; grid-template-columns:1.4fr 1fr 2fr; gap:6px 20px; align-items:center; padding:16px 18px; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .name { font-weight:600; }
+  .name small { display:block; font-weight:400; color:var(--muted); }
+  .name b { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--up); margin-right:8px; }
+  .name b.x { background:var(--down); }
+  .num { color:var(--muted); font-size:.92rem; }
+  .num strong { color:var(--ink); font-size:1.05rem; }
+  .fail { grid-column:1/-1; color:var(--down); font-size:.9rem; }
+  .meta { margin-top:18px; color:var(--muted); font-size:.9rem; }
+  @media (max-width:620px) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1 id="headline">Checking the APIs...</h1>
+    <p class="sub" id="sub">Postman tests run on GitHub every 6 hours. This page shows the latest results.</p>
+    <div class="strip" id="heroStrip" aria-label="Overall health of the last 40 runs"></div>
+  </section>
+
+  <section class="rows" id="rows" aria-label="Health of each API check"></section>
+  <p class="meta" id="meta"></p>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+  // Step 1: Load the history file that the GitHub workflow saves after every run.
+  fetch("data/history.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("missing"); return r.json(); })
+    .then(show)
+    .catch(() => {
+      $("headline").textContent = "No results yet";
+      $("sub").textContent = "Open the Actions tab in the repo, run the API Health Monitor workflow, then refresh this page.";
+    });
+
+  // Step 2: Turn the history into the dashboard.
+  function show(history) {
+    if (!history.length) throw new Error("empty");
+    const last = history[history.length - 1];
+    const down = last.checks.filter((c) => !c.up).length;
+
+    $("headline").textContent = down === 0
+      ? "All " + last.checks.length + " checks are passing"
+      : down + " of " + last.checks.length + " checks are failing";
+    $("headline").className = down ? "bad" : "";
+
+    // Overall strip: one block per run, red if anything failed in that run.
+    const recent = history.slice(-40);
+    $("heroStrip").innerHTML = recent.map((run) => {
+      const bad = run.checks.some((c) => !c.up);
+      return '<i class="' + (bad ? "x" : "") + '" title="' + esc(when(run.time)) + (bad ? " - failure" : " - all passing") + '"></i>';
+    }).join("");
+
+    // One row per check, using that check's whole history.
+    $("rows").innerHTML = last.checks.map((now) => {
+      const series = history.map((r) => r.checks.find((c) => c.name === now.name)).filter(Boolean);
+      const uptime = Math.round(100 * series.filter((c) => c.up).length / series.length);
+      const times = series.map((c) => c.ms).filter((v) => v != null);
+      const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+      const parts = now.name.split(" | ");
+      const blocks = series.slice(-30).map((c) =>
+        '<i class="' + (c.up ? "" : "x") + '" title="' + (c.up ? "Passing" : "Failing") + '"></i>').join("");
+      return '<div class="row">' +
+        '<div class="name"><b class="' + (now.up ? "" : "x") + '"></b>' + esc(parts[0]) +
+          '<small>' + esc(parts[1] || "") + '</small></div>' +
+        '<div class="num"><strong>' + (now.ms != null ? now.ms + " ms" : "no reply") + '</strong> now' +
+          (avg != null ? '<br>' + avg + ' ms average' : "") + '<br>' + now.passed + '/' + now.total + ' tests passed</div>' +
+        '<div><div class="strip">' + blocks + '</div><div class="num" style="margin-top:6px"><strong>' + uptime + '%</strong> uptime over ' + series.length + ' runs</div></div>' +
+        (now.failures.length ? '<div class="fail">Failed: ' + now.failures.map(esc).join(", ") + '</div>' : "") +
+        '</div>';
+    }).join("");
+
+    $("meta").textContent = "Last checked " + when(last.time) + ". " + history.length +
+      " runs recorded. Built with Postman, Newman and GitHub Actions.";
+  }
+</script>
+</body>
+</html>
